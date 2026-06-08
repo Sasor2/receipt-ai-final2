@@ -94,10 +94,17 @@ async function doAdvice({ expenses, deals }, apiKey, folder) {
 async function doDeals(apiKey, folder) {
   const d5 = new Date(Date.now()+5*864e5).toLocaleDateString('ru-RU')
   const d3 = new Date(Date.now()+3*864e5).toLocaleDateString('ru-RU')
-  const prompt = `10 акций в магазинах ${CITY} (Магнит, Пятёрочка, Перекрёсток). Цены 2025. Верни ТОЛЬКО JSON массив:\n[{"store":"Магнит","product":"Молоко 1л","oldPrice":89,"newPrice":65,"discount":"−27%","category":"молочное","until":"${d5}"},{"store":"Пятёрочка","product":"Курица 1кг","oldPrice":320,"newPrice":239,"discount":"−25%","category":"мясо","until":"${d3}"}]`
+  const prompt = `10 акций в магазинах ${CITY} (Магнит, Пятёрочка, Перекрёсток). Цены 2026. Для каждой акции добавь поле address — адрес магазина в Ульяновске. Верни ТОЛЬКО JSON массив:
+[{"store":"Магнит","address":"Ульяновск, ул. Гончарова, 21","product":"Молоко 1л","oldPrice":89,"newPrice":65,"discount":"−27%","category":"молочное","until":"${d5}"},{"store":"Пятёрочка","address":"Ульяновск, пр-т Нариманова, 75","product":"Курица 1кг","oldPrice":320,"newPrice":239,"discount":"−25%","category":"мясо","until":"${d3}"}]`
   const { text } = await doGPT(prompt, apiKey, folder, 1500)
   const m = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').match(/\[[\s\S]*\]/)
   let deals = []
   try { if (m) deals = JSON.parse(m[0]) } catch {}
+  const fallbackAddresses = {
+    'Магнит': 'Ульяновск, ул. Гончарова, 21',
+    'Пятёрочка': 'Ульяновск, пр-т Нариманова, 75',
+    'Перекрёсток': 'Ульяновск, ул. Радищева, 39'
+  }
+  deals = deals.map(d => ({ ...d, address: d.address || fallbackAddresses[d.store] || 'Ульяновск, адрес уточняйте в приложении магазина' }))
   return { deals }
 }

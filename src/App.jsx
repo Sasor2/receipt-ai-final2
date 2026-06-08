@@ -58,12 +58,33 @@ function useAuth() {
 
 function useExpenses(email) {
   const [list, setList] = useState([])
-  useEffect(() => { if (email) setList([...(DB.expenses[email] || [])]) }, [email])
+
+  useEffect(() => {
+    if (!email) { setList([]); return }
+    const key = `receipt_ai_expenses_${email}`
+    try {
+      const saved = localStorage.getItem(key)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        DB.expenses[email] = Array.isArray(parsed) ? parsed : []
+      } else if (!DB.expenses[email]) {
+        DB.expenses[email] = []
+      }
+    } catch {
+      if (!DB.expenses[email]) DB.expenses[email] = []
+    }
+    setList([...(DB.expenses[email] || [])])
+  }, [email])
+
   const add = useCallback(exp => {
     if (!email) return
-    DB.expenses[email] = [exp, ...(DB.expenses[email] || [])]
-    setList([...DB.expenses[email]])
+    const key = `receipt_ai_expenses_${email}`
+    const next = [exp, ...(DB.expenses[email] || [])]
+    DB.expenses[email] = next
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch {}
+    setList([...next])
   }, [email])
+
   return { list, add }
 }
 
@@ -199,7 +220,6 @@ function LoginScreen({ onLogin, onReg, onBack }) {
       <input className="inp" type="password" placeholder="••••••" value={pass} onChange={e=>{setPass(e.target.value);setErr('')}} onKeyDown={e=>e.key==='Enter'&&go()}/>
       <button className="btn-g" style={{marginTop:16}} onClick={go}>Войти</button>
       {err&&<div className="err">{err}</div>}
-      <div style={{marginTop:14,padding:10,background:'rgba(110,231,183,.06)',border:'1px dashed rgba(110,231,183,.2)',borderRadius:10,fontSize:12,color:'var(--tx2)',textAlign:'center',lineHeight:1.7}}>Демо: <strong>demo@mail.ru</strong> / <strong>demo123</strong></div>
       <div style={{marginTop:14,fontSize:12,color:'var(--tx2)',textAlign:'center'}}>Нет аккаунта? <span onClick={onReg} style={{color:'var(--acc)',cursor:'pointer',fontWeight:600}}>Зарегистрироваться</span></div>
     </AuthWrap>
   )
@@ -415,6 +435,7 @@ function DealsScreen(){
             </div>
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:11,color:'var(--acc2)',fontWeight:600,marginBottom:3}}>{d.store}</div>
+              {d.address&&<div style={{fontSize:10,color:'var(--tx2)',marginBottom:3}}>📍 {d.address}</div>}
               <div style={{fontSize:13,fontWeight:600,marginBottom:3,lineHeight:1.3}}>{d.product}</div>
               <div style={{display:'flex',gap:8,alignItems:'center'}}>
                 <span style={{fontSize:14,fontWeight:700,color:'var(--acc)',fontFamily:'var(--fd)'}}>{d.newPrice} ₽</span>
@@ -536,7 +557,7 @@ function TipsScreen(){
   const loadAiTips=async()=>{
     setAiLoad(true)
     try{
-      const resp=await fetch('/.netlify/functions/yandex',{
+      const resp=await fetch('/api/yandex',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
           action:'gpt',
@@ -685,7 +706,7 @@ export default function App(){
   const {list,add}=useExpenses(user?.email)
   const [tab,setTab]=useState('expenses')
   const [succ,setSucc]=useState(null)
-  const handleDone  =exp=>{add(exp);setSucc(exp)}
+  const handleDone  =exp=>{add(exp);setSucc(exp);setTab('expenses')}
   const handleLogout=()=>{logout();setTab('expenses');setSucc(null)}
 
   if(!user){
